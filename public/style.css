@@ -1,0 +1,17 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f4f6f5; color: #1b1f1d; line-height: 1.5; }
+.box { max-width: 440px; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+h1 { margin: 0.5rem 0 0.25rem; font-size: 1.6rem; }
+form { display: grid; gap: 0.4rem; background: #fff; border: 1px solid #d9dfdc; border-radius: 12px; padding: 1rem; }
+label { font-weight: 600; margin-top: 0.5rem; }
+input, select { font: inherit; width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #c4ccc8; border-radius: 8px; background: #fff; color: inherit; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+button { font: inherit; font-weight: 700; min-height: 48px; border: 0; border-radius: 10px; background: #1f5f4a; color: #fff; cursor: pointer; margin-top: 0.5rem; }
+button:disabled { opacity: 0.7; cursor: progress; }
+.total { margin: 0.75rem 0 0; font-size: 1.1rem; }
+.muted { color: #55605b; }
+.small { font-size: 0.9rem; margin: 0.25rem 0 0; }
+.error { color: #a12a2a; background: #fde6e6; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0; }
+.result { border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 1rem; background: #fff; border: 1px solid #d9dfdc; }
+.result.ok { background: #e3f3e8; border-color: #bfe3cb; color: #1f6b3a; }
+.result.bad { background: #fde6e6; border-color: #f3b9b9; color: #a12a2a; }

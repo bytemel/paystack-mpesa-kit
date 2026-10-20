@@ -1,0 +1,15 @@
+{
+  "name": "paystack-mpesa-kit",
+  "version": "1.0.0",
+  "description": "Minimal, production shaped reference for taking M-Pesa and card payments in Kenya with Paystack. Zero dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Timothy Mwangi",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

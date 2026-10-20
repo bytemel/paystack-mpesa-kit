@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout: pay with M-Pesa or card</title>
+  <meta name="description" content="Example checkout that takes M-Pesa and card payments in Kenya through Paystack.">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/checkout.js"></script>
+</head>
+<body>
+  <main class="box">
+    <h1>Checkout</h1>
+    <p class="muted">Pay with M-Pesa or card. You finish the payment on Paystack's secure page.</p>
+
+    <section id="result" class="result" role="status" aria-live="polite" hidden></section>
+
+    <form id="pay" novalidate>
+      <label for="item">What are you paying for?</label>
+      <select id="item" name="item" required></select>
+
+      <label for="quantity">How many?</label>
+      <input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="10" value="1" required>
+
+      <label for="email">Email for your receipt</label>
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+
+      <p class="total">Total: <strong id="total">...</strong></p>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button id="go" type="submit">Pay with M-Pesa or card</button>
+      <p class="muted small">On the next page pick M-Pesa, enter your phone number and approve the prompt on your phone. The final price is set by the server.</p>
+    </form>
+  </main>
+</body>
+</html>
