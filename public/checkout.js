@@ -18,7 +18,7 @@ function updateTotal() {
 async function loadCatalog() {
   const res = await fetch("/catalog");
   items = await res.json();
-  $("item").replaceChildren(...items.map((i) => new Option(`${i.name} (${i.price})`, i.id)));
+  $("item").replaceChildren(...items.map((i) => new Option(i.name, i.id)));
   updateTotal();
 }
 

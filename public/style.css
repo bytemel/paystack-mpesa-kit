@@ -5,7 +5,7 @@ h1 { margin: 0.5rem 0 0.25rem; font-size: 1.6rem; }
 form { display: grid; gap: 0.4rem; background: #fff; border: 1px solid #d9dfdc; border-radius: 12px; padding: 1rem; }
 label { font-weight: 600; margin-top: 0.5rem; }
 input, select { font: inherit; width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #c4ccc8; border-radius: 8px; background: #fff; color: inherit; }
-input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 button { font: inherit; font-weight: 700; min-height: 48px; border: 0; border-radius: 10px; background: #1f5f4a; color: #fff; cursor: pointer; margin-top: 0.5rem; }
 button:disabled { opacity: 0.7; cursor: progress; }
 .total { margin: 0.75rem 0 0; font-size: 1.1rem; }
@@ -24,6 +24,7 @@ pre:empty { display: none; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 button.ghost, a.button { display: inline-flex; align-items: center; justify-content: center; background: #fff; color: #1f5f4a; border: 1px solid #1f5f4a; font-size: 0.92rem; padding: 0 0.85rem; min-height: 44px; border-radius: 10px; text-decoration: none; font-weight: 700; }
 .scroll { overflow-x: auto; }
+@media (max-width: 400px) { th, td { white-space: normal; } }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { text-align: left; padding: 0.4rem 0.35rem; border-bottom: 1px solid #e3e8e5; white-space: nowrap; }
 th { color: #55605b; font-weight: 600; }
@@ -42,6 +43,7 @@ legend { font-weight: 600; margin-bottom: 0.3rem; }
   form, .demo, .result, input, select, .opt, button.ghost, a.button { background: #171c1a; border-color: #2c3532; color: inherit; }
   button.ghost, a.button { color: #8fd6b4; border-color: #8fd6b4; }
   pre { background: #1d2422; }
+  a { color: #8fd6b4; }
   .muted, th { color: #a3aea9; }
   th, td { border-color: #2c3532; }
   .st-paid { color: #8fd6a6; } .st-failed, .st-review { color: #f2aaaa; } .st-pending { color: #f1cf86; }
