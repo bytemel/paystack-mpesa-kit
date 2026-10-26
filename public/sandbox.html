@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sandbox checkout (no real money)</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/sandbox.js"></script>
+</head>
+<body class="sandbox">
+  <main class="box">
+    <p class="flag">Sandbox. This page stands in for Paystack's checkout. No money moves.</p>
+    <h1>Pay <span id="amount">...</span></h1>
+    <p class="muted">For <span id="email">...</span>. Reference <code id="ref"></code></p>
+    <form id="sbx">
+      <fieldset>
+        <legend>How do you pay?</legend>
+        <label class="opt"><input type="radio" name="channel" value="mobile_money" checked> M-Pesa</label>
+        <label class="opt"><input type="radio" name="channel" value="card"> Card</label>
+      </fieldset>
+      <fieldset>
+        <legend>What should happen?</legend>
+        <label class="opt"><input type="radio" name="outcome" value="success" checked> Approve the payment</label>
+        <label class="opt"><input type="radio" name="outcome" value="failed"> Decline it (wrong PIN, no funds)</label>
+        <label class="opt"><input type="radio" name="outcome" value="underpaid"> Pay half (the shop must not accept it)</label>
+      </fieldset>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button id="go" type="submit">Pay</button>
+    </form>
+    <section id="sent" class="result" hidden>
+      <h2>What the shop's server answered</h2>
+      <p id="sent-text"></p>
+      <pre id="sent-body"></pre>
+      <a class="button" id="back" href="/">Back to the shop</a>
+    </section>
+  </main>
+</body>
+</html>

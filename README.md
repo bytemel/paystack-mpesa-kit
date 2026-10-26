@@ -2,6 +2,8 @@
 
 A small, production shaped reference for taking M-Pesa and card payments in Kenya through Paystack, on plain Node with zero dependencies. For developers building their first paid feature for a Kenyan business, and for anyone reviewing one.
 
+**Live demo: [paystack-mpesa-kit.vercel.app](https://paystack-mpesa-kit.vercel.app)** (sandbox mode: pick approve, decline or pay half, watch the signed webhook land, then try to pay the order twice. No money moves.)
+
 ## Why I built this
 
 I build payment flows for Kenyan clients: tickets, donations, course fees. Most of the bugs I have fixed were not in the happy path. A price taken from the browser. A webhook that trusted its own payload. A receipt sent three times because the webhook, the return page and a retry all marked the same order paid. A callback URL that sent payers back to localhost.
@@ -103,6 +105,18 @@ returning *;
 ```
 
 `transition` returns `{ changed: true }` only when the `update` returned a row. That `where status = 'pending'` is the whole idempotency story: the database decides which call won. On Supabase, enable RLS on `orders` with no public policies, and call it only from the server with the service role key.
+
+## The live demo (sandbox mode)
+
+The demo runs this exact code on Vercel with [Neon](https://neon.tech) Postgres as the store, and no Paystack account. `lib/sandbox.js` answers the two Paystack calls the kit makes (`/transaction/initialize` and `/transaction/verify`) and is passed in as `fetch`, so nothing in `server.js` knows it is a demo.
+
+- `public/sandbox.html` stands in for Paystack's checkout page. Pick M-Pesa or card, then approve, decline, or pay half.
+- On approve, the sandbox signs a `charge.success` event with HMAC SHA512, the way Paystack does, and posts it to `/webhooks/paystack`. The kit checks the signature, verifies by API and settles the order. The page shows the shop's real answer.
+- On the return page you can send the same webhook again (`duplicate: true`, `onPaid` does not run twice) or one with a forged signature (`401`).
+- Pay half and the order goes to `review`, never `paid`.
+- `lib/store-postgres.js` is the Postgres store: `transition()` is one `UPDATE ... WHERE status = 'pending'`, so the database lets exactly one caller move an order. `api/kit.js` wires it all for Vercel.
+
+Run your own demo: import the repo on Vercel, add Neon from the Marketplace (it sets `DATABASE_URL`), deploy. Set `PAYSTACK_SECRET_KEY` to an `sk_test_` key and the same deployment talks to real Paystack test mode instead; the sandbox routes then return 404. `@neondatabase/serverless` is a dev dependency used only by `api/kit.js`: the kit itself still has no dependencies.
 
 ## Going live
 

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/pay",
+      "destination": "/api/kit?__p=/pay"
+    },
+    {
+      "source": "/catalog",
+      "destination": "/api/kit?__p=/catalog"
+    },
+    {
+      "source": "/verify/:ref",
+      "destination": "/api/kit?__p=/verify/:ref"
+    },
+    {
+      "source": "/webhooks/paystack",
+      "destination": "/api/kit?__p=/webhooks/paystack"
+    },
+    {
+      "source": "/sandbox/pay",
+      "destination": "/sandbox"
+    },
+    {
+      "source": "/sandbox/:action",
+      "destination": "/api/kit?__p=/sandbox/:action"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        }
+      ]
+    }
+  ]
+}

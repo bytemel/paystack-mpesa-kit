@@ -7,6 +7,7 @@
   <meta name="description" content="Example checkout that takes M-Pesa and card payments in Kenya through Paystack.">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/checkout.js"></script>
+  <script type="module" src="/demo.js"></script>
 </head>
 <body>
   <main class="box">
@@ -30,6 +31,19 @@
       <button id="go" type="submit">Pay with M-Pesa or card</button>
       <p class="muted small">On the next page pick M-Pesa, enter your phone number and approve the prompt on your phone. The final price is set by the server.</p>
     </form>
+    <section id="demo" class="demo" hidden>
+      <h2>This is the live demo</h2>
+      <p class="muted small">No Paystack account is connected. A sandbox plays Paystack: you pick approve, decline or pay half, it sends a signed webhook, and the kit's real code checks the signature, verifies the amount and settles the order once. No money moves. Use any email; it is shown masked and deleted after 7 days.</p>
+      <div id="replay" hidden>
+        <h3>Try to break it</h3>
+        <p class="muted small">Paystack retries webhooks, and anyone can post to your webhook URL. Neither should pay an order twice.</p>
+        <div class="row"><button type="button" class="ghost" id="again">Send the same webhook again</button><button type="button" class="ghost" id="forge">Send one with a forged signature</button></div>
+        <pre id="replay-out" aria-live="polite"></pre>
+      </div>
+      <h3>Latest orders</h3>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Amount</th><th>Email</th><th>Status</th></tr></thead><tbody id="ledger"></tbody></table></div>
+      <p class="muted small">Code: <a href="https://github.com/bytemel/paystack-mpesa-kit">github.com/bytemel/paystack-mpesa-kit</a></p>
+    </section>
   </main>
 </body>
 </html>

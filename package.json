@@ -11,5 +11,8 @@
   },
   "engines": {
     "node": ">=20.6"
+  },
+  "devDependencies": {
+    "@neondatabase/serverless": "1.2.0"
   }
 }

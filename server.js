@@ -22,6 +22,7 @@ const STATIC = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/checkout.js": ["checkout.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/demo.js": ["demo.js", "text/javascript; charset=utf-8"],
 };
 const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
 
@@ -172,7 +173,7 @@ export function createApp({
     res.end(body);
   }
 
-  return createServer(async (req, res) => {
+  async function handle(req, res) {
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("x-frame-options", "DENY");
     res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
@@ -190,7 +191,12 @@ export function createApp({
       log(`error on ${req.method} ${req.url}: ${e.message}`);
       if (!res.headersSent) send(res, 500, { ok: false, message: "Something went wrong." });
     }
-  });
+  }
+
+  // A plain node:http server. handle is also exposed for hosts that bring their own server (Vercel, Express).
+  const server = createServer(handle);
+  server.handle = handle;
+  return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
