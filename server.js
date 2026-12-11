@@ -22,9 +22,26 @@ const STATIC = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/checkout.js": ["checkout.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/app.css": ["app.css", "text/css; charset=utf-8"],
+  "/site.js": ["site.js", "text/javascript; charset=utf-8"],
   "/demo.js": ["demo.js", "text/javascript; charset=utf-8"],
+  "/fonts/Geist-Variable.woff2": ["fonts/Geist-Variable.woff2", "font/woff2"],
+  "/fonts/GeistMono-Variable.woff2": ["fonts/GeistMono-Variable.woff2", "font/woff2"],
+  "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
+  "/og.png": ["og.png", "image/png"],
 };
 const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
+
+// A Kenyan mobile number in any common form (0712 345 678, 254712345678, +254 712 345 678) as
+// +254 and 9 digits, the form Paystack's charge endpoint wants for M-Pesa. Anything else is null.
+export function mpesaPhone(input) {
+  let s = String(input ?? "").replace(/[\s\-().]/g, "");
+  if (s.startsWith("+")) s = s.slice(1);
+  if (!/^\d{9,12}$/.test(s)) return null;
+  if (s.startsWith("254")) s = s.slice(3);
+  else if (s.startsWith("0")) s = s.slice(1);
+  return /^[17]\d{8}$/.test(s) ? `+254${s}` : null;
+}
 
 // A long random part means nobody can guess someone else's reference and read their order status.
 export const newReference = () => `ORD-${Date.now().toString(36)}-${randomBytes(8).toString("hex")}`;
@@ -102,10 +119,28 @@ export function createApp({
     if (!item) return send(res, 400, { ok: false, message: "Pick something to pay for." });
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) return send(res, 400, { ok: false, message: `Quantity must be 1 to ${MAX_QUANTITY}.` });
     if (!EMAIL_RE.test(email)) return send(res, 400, { ok: false, message: "Enter a valid email address. Paystack sends the receipt there." });
+    // With a phone number the M-Pesa prompt goes straight to that phone. Without one, the payer picks on Paystack's page.
+    const rawPhone = String(input.phone ?? "").trim();
+    const phone = rawPhone ? mpesaPhone(rawPhone) : null;
+    if (rawPhone && !phone) return send(res, 400, { ok: false, message: "Enter an M-Pesa number like 0712 345 678." });
 
     const amount = toSubunit(item.priceKes * quantity); // any "amount" field from the browser is ignored
     const reference = newReference();
     await store.create({ reference, email, item: input.item, quantity, amount, currency: "KES" });
+    if (phone) {
+      try {
+        const data = await paystack.charge({ email, amount, currency: "KES", reference, mobile_money: { phone, provider: "mpesa" }, metadata: { item: input.item, quantity } });
+        if (data?.status === "failed") {
+          await store.transition(reference, "failed", { note: "charge refused" });
+          return send(res, 402, { ok: false, message: "M-Pesa did not accept the request. Check the number and try again." });
+        }
+        return send(res, 200, { ok: true, reference, mpesa: true, amount: formatKES(amount), message: "Check your phone and enter your M-Pesa PIN." });
+      } catch (e) {
+        await store.transition(reference, "failed", { note: `charge failed: ${e.message}` });
+        log(`charge failed for ${reference}: ${e.message}`);
+        return send(res, 502, { ok: false, message: "Could not send the M-Pesa prompt. Please try again in a minute." });
+      }
+    }
     try {
       const data = await paystack.initialize({
         email,
@@ -163,10 +198,10 @@ export function createApp({
     }
   }
 
-  async function serveStatic(res, path) {
-    const [file, type] = STATIC[path];
+  async function serveStatic(res, path, status = 200) {
+    const [file, type] = path === "/404" ? ["404.html", "text/html; charset=utf-8"] : STATIC[path];
     const body = await readFile(PUBLIC_DIR + file);
-    res.writeHead(200, {
+    res.writeHead(status, {
       "content-type": type,
       "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     });
@@ -186,6 +221,7 @@ export function createApp({
         return send(res, 200, Object.entries(catalog).map(([id, i]) => ({ id, name: i.name, price: formatKES(toSubunit(i.priceKes)) })));
       }
       if (req.method === "GET" && Object.hasOwn(STATIC, pathname)) return await serveStatic(res, pathname);
+      if (req.method === "GET") return await serveStatic(res, "/404", 404).catch(() => send(res, 404, "Not found"));
       return send(res, 404, "Not found");
     } catch (e) {
       log(`error on ${req.method} ${req.url}: ${e.message}`);

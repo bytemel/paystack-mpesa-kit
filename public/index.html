@@ -3,48 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Checkout: pay with M-Pesa or card</title>
-  <meta name="description" content="Example checkout that takes M-Pesa and card payments in Kenya through Paystack.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5f4a'/%3E%3Cpath d='M8 12h16v10H8z M8 15h16' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+  <title>Paystack M-Pesa Kit: pay with M-Pesa or card</title>
+  <meta name="description" content="Example checkout that takes M-Pesa and card payments in Kenya through Paystack: the M-Pesa prompt straight to the payer's phone, signed webhooks, and orders that settle exactly once.">
+  <link rel="canonical" href="https://paystack-mpesa-kit.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Paystack M-Pesa Kit: take M-Pesa and card payments in Kenya">
+  <meta property="og:description" content="A live checkout with a sandbox that plays Paystack. Send the M-Pesa prompt, watch the signed webhook land, see the order settle once.">
+  <meta property="og:url" content="https://paystack-mpesa-kit.vercel.app/">
+  <meta property="og:image" content="https://paystack-mpesa-kit.vercel.app/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://paystack-mpesa-kit.vercel.app/og.png">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23743c98'/%3E%3Cpath d='M7 11h18v11H7z M7 15h18' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/site.js"></script>
   <script type="module" src="/checkout.js"></script>
   <script type="module" src="/demo.js"></script>
 </head>
 <body>
-  <main class="box">
-    <h1>Checkout</h1>
-    <p class="muted">Pay with M-Pesa or card. You finish the payment on Paystack's secure page.</p>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="logo" href="/" data-home>Paystack M-Pesa Kit</a>
+      <nav class="nav" aria-label="Main"><a href="https://github.com/bytemel/paystack-mpesa-kit">GitHub</a></nav>
+    </div>
+  </header>
 
-    <section id="result" class="result" role="status" aria-live="polite" hidden></section>
+  <main id="main" class="wrap">
+    <section class="intro">
+      <h1>Checkout</h1>
+      <p class="lead">Pay with M-Pesa or card. With M-Pesa the prompt goes straight to your phone. The price is set by the server.</p>
+    </section>
 
-    <form id="pay" novalidate>
-      <label for="item">What are you paying for?</label>
-      <select id="item" name="item" required></select>
+    <div class="shop">
+    <div class="card">
+      <section id="result" class="result" role="status" aria-live="polite" hidden></section>
 
-      <label for="quantity">How many?</label>
-      <input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="10" value="1" required>
+      <form id="pay" class="checkout" novalidate>
+        <fieldset>
+          <legend>What are you paying for?</legend>
+          <div id="items" class="items"></div>
+        </fieldset>
 
-      <label for="email">Email for your receipt</label>
-      <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <div class="field"><label for="quantity">How many?</label>
+        <input id="quantity" class="qty" name="quantity" type="number" inputmode="numeric" min="1" max="10" value="1" required></div>
 
-      <p class="total">Total: <strong id="total">...</strong></p>
-      <p id="error" class="error" role="alert" hidden></p>
-      <button id="go" type="submit">Pay with M-Pesa or card</button>
-      <p class="muted small">On the next page pick M-Pesa, enter your phone number and approve the prompt on your phone. The final price is set by the server.</p>
-    </form>
-    <section id="demo" class="demo" hidden>
+        <div class="field"><label for="email">Email for your receipt</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+
+        <div class="field">
+          <span class="label" id="method-h">How do you pay?</span>
+          <div class="chips" role="group" aria-labelledby="method-h" id="method">
+            <button type="button" class="chip" data-method="mpesa" aria-pressed="true">M-Pesa</button>
+            <button type="button" class="chip" data-method="card" aria-pressed="false">Card</button>
+          </div>
+        </div>
+
+        <div class="field" id="phone-field"><label for="phone">M-Pesa phone number</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712 345 678" aria-describedby="phone-hint">
+        <p class="hint" id="phone-hint">You get the M-Pesa prompt on this phone. Enter your PIN to pay.</p></div>
+
+        <p class="total">Total: <strong id="total">...</strong></p>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button id="go" class="btn btn-primary btn-block" type="submit">Pay</button>
+        <p class="hint" id="card-hint" hidden>You finish the card payment on Paystack's secure page.</p>
+      </form>
+
+      <section id="wait" class="wait" aria-live="polite" hidden>
+        <h2>Check your phone</h2>
+        <p id="wait-text"></p>
+        <p class="hint count" id="wait-count"></p>
+        <div class="actions" id="wait-actions" hidden>
+          <button type="button" class="btn btn-primary" id="again-prompt">Send the prompt again</button>
+          <button type="button" class="btn" id="edit-pay">Change the number or pay by card</button>
+        </div>
+        <div id="sbx-phone" class="sbx-phone" hidden>
+          <p><strong>Sandbox phone.</strong> No real phone rings in the demo. Answer the prompt here.</p>
+          <div class="actions"><button type="button" class="btn btn-primary" id="sbx-approve">Enter PIN and approve</button><button type="button" class="btn" id="sbx-decline">Decline</button></div>
+        </div>
+      </section>
+    </div>
+
+    <section id="demo" class="card demo" hidden>
       <h2>This is the live demo</h2>
-      <p class="muted small">No Paystack account is connected. A sandbox plays Paystack: you pick approve, decline or pay half, it sends a signed webhook, and the kit's real code checks the signature, verifies the amount and settles the order once. No money moves. Use any email; it is shown masked and deleted after 7 days.</p>
+      <p class="hint">No Paystack account is connected. A sandbox plays Paystack: you approve or decline the M-Pesa prompt (or pay by card and pick approve, decline or pay half), it sends a signed webhook, and the kit's real code checks the signature, verifies the amount and settles the order once. No money moves. Use any email and number; the email is shown masked and everything is deleted after 7 days.</p>
       <div id="replay" hidden>
         <h3>Try to break it</h3>
-        <p class="muted small">Paystack retries webhooks, and anyone can post to your webhook URL. Neither should pay an order twice.</p>
-        <div class="row"><button type="button" class="ghost" id="again">Send the same webhook again</button><button type="button" class="ghost" id="forge">Send one with a forged signature</button></div>
+        <p class="hint">Paystack retries webhooks, and anyone can post to your webhook URL. Neither should pay an order twice.</p>
+        <div class="actions"><button type="button" class="btn" id="again">Send the same webhook again</button><button type="button" class="btn" id="forge">Send one with a forged signature</button></div>
         <pre id="replay-out" aria-live="polite"></pre>
       </div>
       <h3>Latest orders</h3>
-      <div class="scroll"><table><thead><tr><th>Time</th><th>Amount</th><th>Email</th><th>Status</th></tr></thead><tbody id="ledger"></tbody></table></div>
-      <p class="muted small">Code: <a href="https://github.com/bytemel/paystack-mpesa-kit">github.com/bytemel/paystack-mpesa-kit</a></p>
+      <div class="table-scroll"><table class="ledger"><thead><tr><th scope="col">When</th><th scope="col">Amount</th><th scope="col">Email</th><th scope="col">Status</th></tr></thead><tbody id="ledger"></tbody></table></div>
     </section>
+    </div>
   </main>
+  <footer class="foot no-print">
+    <div class="wrap foot-grid">
+      <div>
+        <p class="foot-name">Paystack M-Pesa Kit</p>
+        <p>Free and open source (MIT). <a href="https://github.com/bytemel/paystack-mpesa-kit">Source on GitHub</a>.</p>
+        <p>Built by <a href="https://timmwangi.com">Timothy Mwangi</a> in Nairobi.</p>
+        <p>&copy; <span data-year></span> Timothy Mwangi</p>
+      </div>
+      <nav aria-label="More free tools">
+        <p class="foot-h">More free tools</p>
+        <ul class="foot-tools">
+          <li><a href="https://apply-desk-omega.vercel.app/">Apply Desk</a></li>
+          <li><a href="https://ask-the-room.vercel.app/">Ask the Room</a></li>
+          <li><a href="https://mentor-hours.vercel.app/">Mentor Hours</a></li>
+          <li><a href="https://campaign-links-theta.vercel.app/">Campaign Links</a></li>
+          <li><a href="https://event-feedback-ten.vercel.app/">Event Feedback</a></li>
+          <li><a href="https://bytemel.github.io/event-checkin/">Event Check-in</a></li>
+          <li><a href="https://bytemel.github.io/judging-desk/">Judging Desk</a></li>
+          <li><a href="https://bytemel.github.io/cohort-pulse/">Cohort Pulse</a></li>
+          <li><a href="https://mpesa-match.vercel.app/">M-Pesa Match</a></li>
+          <li><a href="https://bytemel.github.io/sms-kit-kenya/">SMS Kit Kenya</a></li>
+          <li><a href="https://site-launch-check.vercel.app/">Site Launch Check</a></li>
+          <li><a href="https://docent-drab.vercel.app/">Docent</a></li>
+          <li><a href="https://chromewebstore.google.com/detail/tafsiri-live-meeting-tran/jabmecmcfkdnnkkiehnfokifbbfbbkbd">Tafsiri</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
 </body>
 </html>

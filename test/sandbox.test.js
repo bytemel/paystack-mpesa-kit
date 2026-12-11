@@ -76,3 +76,27 @@ test("the sandbox API wants the right key, like Paystack", async () => {
   const missing = await sandbox.fetch("https://api.paystack.co/transaction/verify/nope", { method: "GET", headers: { authorization: `Bearer ${KEY}` } });
   assert.equal((await missing.json()).status, false);
 });
+
+test("direct M-Pesa prompt: the sandbox phone approves, the webhook settles the order once", async () => {
+  const t = await setup();
+  try {
+    const res = await fetch(`http://127.0.0.1:${t.server.address().port}/pay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: "workshop-ticket", quantity: 1, email: "wanjiru@example.com", phone: "0712 345 678" }) });
+    const order = await res.json();
+    assert.equal(order.ok, true);
+    assert.equal(order.mpesa, true);
+    assert.equal(await t.status(order.reference), "pending");
+    const done = await t.sandbox.complete(order.reference, { outcome: "success", channel: "mobile_money" });
+    assert.equal(JSON.parse(done.webhook.body).status, "paid");
+    assert.equal(await t.status(order.reference), "paid");
+    assert.deepEqual(t.paid, [order.reference]);
+    const declined = await (await fetch(`http://127.0.0.1:${t.server.address().port}/pay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: "workshop-ticket", email: "w@example.com", phone: "0712345678" }) })).json();
+    await t.sandbox.complete(declined.reference, { outcome: "failed" });
+    assert.equal(await t.status(declined.reference), "failed");
+  } finally { await t.close(); }
+});
+
+test("the sandbox charge refuses a phone that is not a Kenyan M-Pesa number", async () => {
+  const sandbox = createSandbox({ secretKey: KEY, siteUrl: "https://shop.example" });
+  const res = await sandbox.fetch("https://api.paystack.co/charge", { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ reference: "R1", email: "a@b.co", amount: 100, currency: "KES", mobile_money: { phone: "0712345678", provider: "mpesa" } }) });
+  assert.equal(res.status, 400);
+});

@@ -1,8 +1,10 @@
 # paystack-mpesa-kit
 
+![The demo checkout after an M-Pesa payment: payment received, the same webhook sent again answers duplicate, and the latest orders with their dates and statuses](docs/screenshot.png)
+
 A small, production shaped reference for taking M-Pesa and card payments in Kenya through Paystack, on plain Node with zero dependencies. For developers building their first paid feature for a Kenyan business, and for anyone reviewing one.
 
-**Live demo: [paystack-mpesa-kit.vercel.app](https://paystack-mpesa-kit.vercel.app)** (sandbox mode: pick approve, decline or pay half, watch the signed webhook land, then try to pay the order twice. No money moves.)
+**Live demo: [paystack-mpesa-kit.vercel.app](https://paystack-mpesa-kit.vercel.app)** (sandbox mode: type any phone number and answer the M-Pesa prompt on the sandbox phone, or pay by card and pick approve, decline or pay half. Watch the signed webhook land, then try to pay the order twice. No money moves.)
 
 ## Why I built this
 
@@ -27,11 +29,12 @@ Paystack cannot reach `localhost`, so webhooks do not arrive locally. The return
 
 ```
 browser            server.js                          Paystack
-  | POST /pay {item, qty, email}                         |
+  | POST /pay {item, qty, email, phone?}                 |
   |------------->| price from CATALOG, new reference     |
   |              | save order "pending"                  |
-  |              | POST /transaction/initialize -------->|
-  |<-------------| authorization_url                     |
+  |              | with phone: POST /charge (M-Pesa) --->|---> prompt on the payer's phone
+  |              | without: POST /transaction/initialize>|
+  |<-------------| { mpesa: true } or authorization_url  |
   |------------------- pays with M-Pesa or card -------->|
   |              |<-- POST /webhooks/paystack (signed) --|
   |              | check signature, GET /transaction/verify/:ref
@@ -43,13 +46,13 @@ browser            server.js                          Paystack
 
 | Route | What it does |
 |---|---|
-| `POST /pay` | Body `{ item, quantity, email }`. Looks up the price on the server, creates a reference, saves a pending order, calls `POST https://api.paystack.co/transaction/initialize` with `currency: "KES"`, the amount in cents, `channels: ["mobile_money", "card"]` and `callback_url`. Returns `authorization_url`. |
+| `POST /pay` | Body `{ item, quantity, email }`, plus `phone` for M-Pesa. Looks up the price on the server, creates a reference and saves a pending order. With a phone number it checks it is a Kenyan mobile number, then calls `POST https://api.paystack.co/charge` with `mobile_money: { phone: "+2547...", provider: "mpesa" }` so the M-Pesa prompt goes straight to that phone, and returns `{ mpesa: true, reference }`; the page then polls `/verify` for up to 90 seconds and offers to send the prompt again. Without a phone it calls `POST https://api.paystack.co/transaction/initialize` with `currency: "KES"`, the amount in cents, `channels: ["mobile_money", "card"]` and `callback_url`, and returns `authorization_url`. |
 | `GET /verify/:reference` | Checks the reference shape, finds the order, and if it is still pending calls `GET https://api.paystack.co/transaction/verify/:reference`. Answers with one status word: `paid`, `pending`, `failed`, `review` or `unknown`. |
 | `POST /webhooks/paystack` | Reads the raw body, checks `x-paystack-signature` (HMAC SHA512 of the raw body, keyed with your secret key) with `timingSafeEqual`, ignores every event except `charge.success`, then verifies by API and settles the order. |
 | `GET /catalog` | Item names and display prices for the checkout page. |
 | `GET /` | The checkout page in `public/`. |
 
-Files: `server.js` (routes and the `settle` function), `lib/paystack.js` (the two API calls), `lib/signature.js`, `lib/money.js`, `lib/store.js` (in-memory store), `public/` (the page).
+Files: `server.js` (routes and the `settle` function), `lib/paystack.js` (the three API calls), `lib/signature.js`, `lib/money.js`, `lib/store.js` (in-memory store), `public/` (the page).
 
 ## Why each safety step matters
 
@@ -69,8 +72,8 @@ Files: `server.js` (routes and the `settle` function), `lib/paystack.js` (the tw
 - **Currency:** `KES`, amounts in cents.
 - **M-Pesa:** with `channels` including `mobile_money`, Paystack's checkout page offers M-Pesa to Kenyan accounts. The payer types their number and approves an STK prompt on their phone. M-Pesa must be switched on for your Paystack business; ask Paystack support if it does not show.
 - **Card:** card payments for Kenyan businesses need separate activation by Paystack. Until it is on, a `channels: ["card"]` request fails with a "no active channel" style error. This kit sends both channels, so the payer still gets M-Pesa.
-- **Skipping the Paystack page:** Paystack also has `POST /charge` with `mobile_money: { phone, provider: "mpesa" }` to push the M-Pesa prompt straight from your own form. This kit does not use it. Check the exact phone format in Paystack's current docs before building on it (my notes say the number needs the `+254` country code).
-- **Phone numbers:** if you collect one, normalise `07...`, `01...`, `7...` and `254...` to one stored form before saving.
+- **Skipping the Paystack page:** the checkout asks for the M-Pesa number on your own page and sends the prompt with `POST /charge` and `mobile_money: { phone, provider: "mpesa" }`. Paystack's docs give the phone with the country code, for example `+254722000000`; `mpesaPhone()` in `server.js` turns `07...`, `01...`, `7...` and `254...` into that form and refuses anything else before Paystack is called. The charge answers at once and the result arrives by webhook, so the order settles exactly as a card payment does. Each prompt is a new charge with a new reference: mobile money authorizations cannot be reused.
+- **Phone numbers:** the kit does not store the phone. If you do, store the normalised form.
 
 ## Swapping the store for Supabase or Postgres
 
@@ -108,11 +111,13 @@ returning *;
 
 ## The live demo (sandbox mode)
 
-The demo runs this exact code on Vercel with [Neon](https://neon.tech) Postgres as the store, and no Paystack account. `lib/sandbox.js` answers the two Paystack calls the kit makes (`/transaction/initialize` and `/transaction/verify`) and is passed in as `fetch`, so nothing in `server.js` knows it is a demo.
+The demo runs this exact code on Vercel with [Neon](https://neon.tech) Postgres as the store, and no Paystack account. `lib/sandbox.js` answers the Paystack calls the kit makes (`/charge`, `/transaction/initialize` and `/transaction/verify`) and is passed in as `fetch`, so nothing in `server.js` knows it is a demo.
 
-- `public/sandbox.html` stands in for Paystack's checkout page. Pick M-Pesa or card, then approve, decline, or pay half.
+- With a phone number, a **sandbox phone** appears under "Check your phone": approve or decline the prompt there.
+- For card, `public/sandbox.html` stands in for Paystack's checkout page. Pick M-Pesa or card, then approve, decline, or pay half. If the shop does not answer in 20 seconds the page says so and offers Try again; a payment is still never counted twice.
 - On approve, the sandbox signs a `charge.success` event with HMAC SHA512, the way Paystack does, and posts it to `/webhooks/paystack`. The kit checks the signature, verifies by API and settles the order. The page shows the shop's real answer.
-- On the return page you can send the same webhook again (`duplicate: true`, `onPaid` does not run twice) or one with a forged signature (`401`).
+- Latest orders show the date and time in Nairobi time.
+- After a payment you can send the same webhook again (`duplicate: true`, `onPaid` does not run twice) or one with a forged signature (`401`).
 - Pay half and the order goes to `review`, never `paid`.
 - `lib/store-postgres.js` is the Postgres store: `transition()` is one `UPDATE ... WHERE status = 'pending'`, so the database lets exactly one caller move an order. `api/kit.js` wires it all for Vercel.
 
@@ -133,7 +138,7 @@ Paystack publishes the IP addresses its webhooks come from. Allow-listing them i
 ## Limits
 
 - The memory store loses orders on restart. It is there so the kit runs with nothing installed.
-- No rate limiting. Put it at your proxy or platform, or add it before `/pay` goes public.
+- No rate limiting in `server.js` (the Vercel demo limits `/pay` per IP). Put it at your proxy or platform before `/pay` goes public. With a phone number, `/pay` sends an M-Pesa prompt to any Kenyan number, so limit by IP and by phone too, or strangers can use your shop to spam prompts.
 - One product per order. Carts, subscriptions, refunds and split payments are out of scope.
 - Only `charge.success` is handled. Paystack sends other events (refunds, subscriptions, transfers) that a fuller system would want.
 - Paystack transaction statuses other than `success`, `failed` and `reversed` (for example `abandoned`) are left as pending here, because the payer may still finish. A nightly job that re-verifies old pending orders is a good next step.

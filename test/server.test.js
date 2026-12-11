@@ -1,11 +1,11 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { createApp } from "../server.js";
+import { createApp, mpesaPhone } from "../server.js";
 import { createMemoryStore } from "../lib/store.js";
 import { signPayload } from "../lib/signature.js";
 
 const KEY = "sk_test_kit_key_for_tests_only";
-let server, base, store, calls, paid, logs, paystackTx;
+let server, base, store, calls, paid, logs, paystackTx, chargeReply;
 
 // A fake Paystack. It records every call and never touches the network.
 function fakeFetch(url, init = {}) {
@@ -14,6 +14,10 @@ function fakeFetch(url, init = {}) {
   if (url.endsWith("/transaction/initialize")) {
     const { reference } = JSON.parse(init.body);
     return reply(200, { status: true, message: "Authorization URL created", data: { authorization_url: `https://checkout.paystack.com/${reference}`, access_code: "x", reference } });
+  }
+  if (url.endsWith("/charge")) {
+    const { reference } = JSON.parse(init.body);
+    return reply(200, { status: true, message: "Charge attempted", data: { reference, status: "pay_offline", display_text: "Please complete authorization process on your mobile phone", ...chargeReply } });
   }
   const m = url.match(/\/transaction\/verify\/(.+)$/);
   if (m) {
@@ -24,7 +28,7 @@ function fakeFetch(url, init = {}) {
 }
 
 beforeEach(async () => {
-  calls = []; paid = []; logs = [];
+  calls = []; paid = []; logs = []; chargeReply = {};
   store = createMemoryStore();
   paystackTx = { id: 1, status: "success", amount: 300000, currency: "KES", channel: "mobile_money", paid_at: "2026-10-21T08:00:00.000Z" };
   server = createApp({ secretKey: KEY, siteUrl: "https://shop.example.co.ke", fetch: fakeFetch, store, onPaid: async (o) => { paid.push(o.reference); }, log: (m) => logs.push(m) });
@@ -168,6 +172,47 @@ test("the checkout page is served with security headers", async () => {
   assert.match(res.headers.get("content-security-policy"), /frame-ancestors 'none'/);
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal((await fetch(`${base}/../server.js`)).status, 404);
+  for (const [path, type] of [["/app.css", /text\/css/], ["/site.js", /javascript/], ["/fonts/Geist-Variable.woff2", /font\/woff2/], ["/apple-touch-icon.png", /image\/png/]]) {
+    const r = await fetch(base + path);
+    assert.equal(r.status, 200, path);
+    assert.match(r.headers.get("content-type"), type, path);
+  }
+  const missing = await fetch(`${base}/no-such-page`);
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /Go to the checkout/);
+  assert.match(missing.headers.get("content-security-policy"), /default-src 'self'/);
   const catalog = await (await fetch(`${base}/catalog`)).json();
   assert.deepEqual(catalog[0], { id: "mentorship-hour", name: "One hour mentorship session", price: "KES 1,500.00" });
+});
+
+test("with a phone number, /pay sends the M-Pesa prompt through the charge endpoint at the server price", async () => {
+  const out = await (await post("/pay", { item: "mentorship-hour", quantity: 2, email: "a@example.com", phone: "0712 345 678", amount: 1 })).json();
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(out.mpesa, true);
+  assert.equal(out.authorization_url, undefined);
+  const [call] = calls;
+  assert.equal(call.url, "https://api.paystack.co/charge");
+  assert.equal(call.body.amount, 300000, "the browser's amount is ignored");
+  assert.equal(call.body.currency, "KES");
+  assert.deepEqual(call.body.mobile_money, { phone: "+254712345678", provider: "mpesa" });
+  assert.equal(call.body.reference, out.reference);
+  assert.equal((await store.get(out.reference)).status, "pending", "pending until the webhook or verify says paid");
+});
+
+test("a bad phone number is refused before Paystack is called, and a refused charge fails the order", async () => {
+  const bad = await post("/pay", { item: "mentorship-hour", email: "a@example.com", phone: "0812 345 678" });
+  assert.equal(bad.status, 400);
+  assert.equal(calls.length, 0);
+  for (const p of ["+255712345678", "07123456", "call me"]) assert.equal((await post("/pay", { item: "mentorship-hour", email: "a@example.com", phone: p })).status, 400);
+  assert.equal(calls.length, 0);
+  chargeReply = { status: "failed" };
+  const refused = await post("/pay", { item: "mentorship-hour", email: "a@example.com", phone: "0712345678" });
+  assert.equal(refused.status, 402);
+  const ref = calls[0].body.reference;
+  assert.equal((await store.get(ref)).status, "failed");
+});
+
+test("mpesaPhone accepts the usual Kenyan shapes and nothing else", () => {
+  for (const p of ["0712345678", "0712 345 678", "254712345678", "+254 712 345 678", "712345678", "0112345678"]) assert.match(mpesaPhone(p), /^\+254[17]\d{8}$/, p);
+  for (const p of ["", "0812345678", "+255712345678", "071234567", "07123456789", "abc"]) assert.equal(mpesaPhone(p), null, p);
 });
